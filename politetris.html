@@ -1,0 +1,1636 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>POLI-TETRIS — Desafio Matemático Retrô</title>
+    <!-- Fonte Retrô Arcade -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <!-- Motor de Física 2D Matter.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+
+    <style>
+        /* =========================================================
+           ESTILO RETRÔ TETRIS CLÁSSICO (CRT / ARCADE ANOS 80/90)
+           ========================================================= */
+        :root {
+            --bg-dark: #0d0e1a;
+            --bg-panel: #15172b;
+            --bg-well: #080912;
+            --border-light: #6e78b5;
+            --border-mid: #3a4070;
+            --border-dark: #1d203d;
+            --neon-cyan: #00f0ff;
+            --neon-yellow: #ffe600;
+            --neon-pink: #ff2a85;
+            --neon-green: #39ff14;
+            --neon-orange: #ff7b00;
+            --danger-red: #ff2233;
+            --text-main: #f0f4ff;
+            --text-dim: #8b95c9;
+            --font-retro: 'Press Start 2P', 'Courier New', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            min-height: 100vh;
+            background-color: var(--bg-dark);
+            background-image:
+                radial-gradient(circle at 50% 20%, #1b1f3b 0%, #0d0e1a 70%);
+            color: var(--text-main);
+            font-family: var(--font-retro);
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Efeito sutil de Scanlines CRT */
+        body::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.14) 0px,
+                rgba(0, 0, 0, 0.14) 1px,
+                transparent 1px,
+                transparent 3px
+            );
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        /* Container Principal */
+        .arcade-cabinet {
+            width: 100%;
+            max-width: 900px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        /* Cabeçalho */
+        .arcade-header {
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: var(--bg-panel);
+            padding: 10px 14px;
+            border: 4px solid var(--border-mid);
+            box-shadow:
+                inset 3px 3px 0 var(--border-light),
+                inset -3px -3px 0 var(--border-dark),
+                0 6px 0 #05060c;
+        }
+
+        .title-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .game-title {
+            margin: 0;
+            font-size: clamp(1rem, 3vw, 1.45rem);
+            letter-spacing: 2px;
+            color: var(--neon-yellow);
+            text-shadow:
+                3px 3px 0 #b83200,
+                -1px -1px 0 #fff7a3;
+        }
+
+        .game-subtitle {
+            font-size: 0.55rem;
+            color: var(--neon-cyan);
+            letter-spacing: 1px;
+        }
+
+        /* Seletor de Dificuldade */
+        .difficulty-bar {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .retro-btn {
+            font-family: var(--font-retro);
+            font-size: 0.62rem;
+            padding: 9px 11px;
+            background: #252a4d;
+            color: var(--text-main);
+            border: 3px solid var(--border-dark);
+            box-shadow:
+                inset 2px 2px 0 var(--border-light),
+                inset -2px -2px 0 #121426,
+                0 3px 0 #05060c;
+            cursor: pointer;
+            transition: transform 0.06s, background 0.12s;
+            text-transform: uppercase;
+            line-height: 1.2;
+        }
+
+        .retro-btn:hover {
+            background: #333a6b;
+        }
+
+        .retro-btn:active {
+            transform: translateY(2px);
+            box-shadow:
+                inset 2px 2px 0 #121426,
+                0 1px 0 #05060c;
+        }
+
+        .retro-btn.active-easy {
+            background: #146b2e;
+            color: #d4ffdf;
+            box-shadow: inset 2px 2px 0 #39ff14, inset -2px -2px 0 #093616, 0 3px 0 #05060c;
+        }
+        .retro-btn.active-medium {
+            background: #9c5a00;
+            color: #fff2cc;
+            box-shadow: inset 2px 2px 0 #ffe600, inset -2px -2px 0 #4d2c00, 0 3px 0 #05060c;
+        }
+        .retro-btn.active-hard {
+            background: #8f1135;
+            color: #ffd6e2;
+            box-shadow: inset 2px 2px 0 #ff2a85, inset -2px -2px 0 #450618, 0 3px 0 #05060c;
+        }
+
+        /* Área do Jogo: Poço + Painel HUD */
+        .game-layout {
+            width: 100%;
+            display: flex;
+            flex-direction: row;
+            align-items: flex-start;
+            justify-content: center;
+            gap: 16px;
+        }
+
+        /* Moldura estilo Tijolos NES Tetris ao redor do Canvas */
+        .well-frame {
+            position: relative;
+            flex: 0 0 auto;
+            width: min(100%, 440px);
+            padding: 14px;
+            background-color: #3a405a;
+            /* Padrão de tijolos retrô */
+            background-image:
+                linear-gradient(335deg, #25293d 23px, transparent 23px),
+                linear-gradient(155deg, #2d324a 23px, transparent 23px),
+                linear-gradient(335deg, #25293d 23px, transparent 23px),
+                linear-gradient(155deg, #2d324a 23px, transparent 23px);
+            background-size: 28px 28px;
+            background-position: 0 2px, 4px 16px, 14px 16px, 18px 2px;
+            border: 4px solid var(--border-light);
+            box-shadow:
+                inset 0 0 0 4px #161829,
+                0 8px 0 #05060c,
+                0 0 28px rgba(0, 240, 255, 0.14);
+        }
+
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 400 / 560;
+            background: var(--bg-well);
+            border: 3px solid #000;
+            overflow: hidden;
+            touch-action: none;
+            cursor: crosshair;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Barra de Alerta de Perigo (Linha Limite) */
+        .danger-bar-wrap {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 0, 0, 0.15);
+            z-index: 15;
+            display: none;
+        }
+
+        .danger-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #ff7b00, #ff2233);
+            box-shadow: 0 0 10px #ff2233;
+        }
+
+        /* Overlays de Início, Vitória e Game Over */
+        .game-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(8, 9, 18, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px;
+            z-index: 20;
+            gap: 14px;
+        }
+
+        .game-overlay.hidden {
+            display: none;
+        }
+
+        .overlay-title {
+            font-size: clamp(1rem, 4vw, 1.45rem);
+            margin: 0;
+            line-height: 1.4;
+        }
+
+        .overlay-title.win {
+            color: var(--neon-yellow);
+            text-shadow: 3px 3px 0 #b83200;
+            animation: pulseText 0.8s infinite alternate;
+        }
+
+        .overlay-title.lose {
+            color: var(--danger-red);
+            text-shadow: 3px 3px 0 #4d0008;
+        }
+
+        .overlay-title.start {
+            color: var(--neon-cyan);
+            text-shadow: 3px 3px 0 #004e66;
+        }
+
+        @keyframes pulseText {
+            from { transform: scale(1); }
+            to { transform: scale(1.06); }
+        }
+
+        .overlay-text {
+            font-size: 0.65rem;
+            line-height: 1.7;
+            color: var(--text-main);
+            max-width: 320px;
+            margin: 0;
+        }
+
+        .overlay-stats {
+            background: #15172b;
+            border: 3px solid var(--border-mid);
+            padding: 12px 16px;
+            width: 100%;
+            max-width: 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-size: 0.62rem;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .stat-val {
+            color: var(--neon-yellow);
+        }
+
+        .btn-primary-retro {
+            font-family: var(--font-retro);
+            font-size: 0.78rem;
+            padding: 13px 20px;
+            background: #198c3a;
+            color: #fff;
+            border: 3px solid #093616;
+            box-shadow:
+                inset 3px 3px 0 #5eff8a,
+                inset -3px -3px 0 #0d4d1f,
+                0 4px 0 #05060c;
+            cursor: pointer;
+            margin-top: 6px;
+        }
+
+        .btn-primary-retro:hover {
+            background: #21ab48;
+        }
+
+        .btn-primary-retro:active {
+            transform: translateY(2px);
+        }
+
+        /* Painel Lateral (HUD) */
+        .hud-panel {
+            flex: 1 1 260px;
+            max-width: 320px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .hud-box {
+            background: var(--bg-panel);
+            border: 4px solid var(--border-mid);
+            box-shadow:
+                inset 3px 3px 0 var(--border-light),
+                inset -3px -3px 0 var(--border-dark),
+                0 5px 0 #05060c;
+            padding: 11px 12px;
+        }
+
+        .hud-label {
+            font-size: 0.56rem;
+            color: var(--text-dim);
+            margin-bottom: 6px;
+            display: block;
+            letter-spacing: 1px;
+        }
+
+        .hud-value {
+            font-size: 1.05rem;
+            color: var(--neon-cyan);
+            letter-spacing: 1px;
+        }
+
+        .hud-value.timer {
+            color: var(--neon-yellow);
+            font-size: 1.2rem;
+        }
+
+        .hud-value.record {
+            color: var(--neon-green);
+            font-size: 0.85rem;
+        }
+
+        .hud-sub {
+            font-size: 0.54rem;
+            color: var(--text-main);
+            margin-top: 5px;
+            line-height: 1.4;
+        }
+
+        .hud-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        /* Preview da Próxima Peça */
+        .next-preview-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        #nextCanvas {
+            width: 76px;
+            height: 76px;
+            background: var(--bg-well);
+            border: 3px solid var(--border-dark);
+            display: block;
+        }
+
+        .next-info {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .next-name {
+            font-size: 0.62rem;
+            color: var(--neon-pink);
+            line-height: 1.4;
+        }
+
+        /* Barra de Progresso até o Círculo */
+        .progress-track {
+            width: 100%;
+            height: 14px;
+            background: #080912;
+            border: 2px solid var(--border-light);
+            margin-top: 8px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: repeating-linear-gradient(
+                90deg,
+                #00f0ff 0px,
+                #00f0ff 8px,
+                #0099bb 8px,
+                #0099bb 10px
+            );
+            transition: width 0.25s ease;
+        }
+
+        /* Botões de Ação */
+        .actions-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .actions-row .full-span {
+            grid-column: 1 / -1;
+        }
+
+        .controls-hint {
+            font-size: 0.52rem;
+            color: var(--text-dim);
+            line-height: 1.7;
+            text-align: center;
+            padding: 4px;
+        }
+
+        /* Modal de Regras */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(5, 6, 12, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 500;
+        }
+
+        .modal-backdrop.hidden {
+            display: none;
+        }
+
+        .modal-box {
+            width: 100%;
+            max-width: 480px;
+            background: var(--bg-panel);
+            border: 4px solid var(--border-light);
+            box-shadow:
+                inset 3px 3px 0 var(--border-mid),
+                0 10px 0 #05060c;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .modal-title {
+            margin: 0;
+            font-size: 0.95rem;
+            color: var(--neon-yellow);
+        }
+
+        .modal-list {
+            margin: 0;
+            padding-left: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            font-size: 0.6rem;
+            line-height: 1.7;
+            color: var(--text-main);
+        }
+
+        .modal-list strong {
+            color: var(--neon-cyan);
+        }
+
+        /* Responsividade Mobile */
+        @media (max-width: 740px) {
+            .arcade-cabinet {
+                padding: 8px;
+                gap: 8px;
+            }
+            .arcade-header {
+                justify-content: center;
+                text-align: center;
+            }
+            .difficulty-bar {
+                justify-content: center;
+            }
+            .game-layout {
+                flex-direction: column;
+                align-items: center;
+            }
+            .well-frame {
+                width: min(100%, 400px);
+                padding: 10px;
+            }
+            .hud-panel {
+                width: min(100%, 400px);
+                max-width: 400px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="arcade-cabinet">
+    <!-- Cabeçalho com Título e Dificuldade -->
+    <header class="arcade-header">
+        <div class="title-group">
+            <h1 class="game-title">POLI-TETRIS</h1>
+            <span class="game-subtitle">FUNDA POLÍGONOS ATÉ FORMAR O CÍRCULO!</span>
+        </div>
+        <div class="difficulty-bar" role="group" aria-label="Dificuldade">
+            <button class="retro-btn" id="btnDiffEasy" onclick="setDifficulty('easy')">FÁCIL (100)</button>
+            <button class="retro-btn" id="btnDiffMedium" onclick="setDifficulty('medium')">MÉDIO (500)</button>
+            <button class="retro-btn" id="btnDiffHard" onclick="setDifficulty('hard')">DIFÍCIL (1000)</button>
+        </div>
+    </header>
+
+    <!-- Layout Principal: Poço do Jogo + Painel HUD -->
+    <main class="game-layout">
+        <!-- Poço do Jogo (Canvas) -->
+        <section class="well-frame">
+            <div class="canvas-container" id="canvasContainer">
+                <div class="danger-bar-wrap" id="dangerBarWrap">
+                    <div class="danger-bar-fill" id="dangerBarFill"></div>
+                </div>
+                <canvas id="gameCanvas"></canvas>
+
+                <!-- Tela Inicial -->
+                <div class="game-overlay" id="startOverlay">
+                    <h2 class="overlay-title start">PRONTO PARA JOGAR?</h2>
+                    <p class="overlay-text">
+                        Solte polígonos e junte peças com o <strong>mesmo número de lados</strong> para somá-los (ex: 5+5=10).<br><br>
+                        Chegue à meta para formar o <strong>CÍRCULO (∞)</strong> no menor tempo possível!
+                    </p>
+                    <button class="btn-primary-retro" onclick="startGame()">INICIAR JOGO</button>
+                </div>
+
+                <!-- Tela de Vitória -->
+                <div class="game-overlay hidden" id="winOverlay">
+                    <h2 class="overlay-title win">CÍRCULO FORMADO!</h2>
+                    <p class="overlay-text">Parabéns! Você dominou a geometria e completou o desafio!</p>
+                    <div class="overlay-stats">
+                        <div class="stat-row"><span>TEMPO FINAL:</span><span class="stat-val" id="winTime">00:00.0</span></div>
+                        <div class="stat-row"><span>DIFICULDADE:</span><span class="stat-val" id="winDiff">MÉDIO</span></div>
+                        <div class="stat-row"><span>TOTAL FUSÕES:</span><span class="stat-val" id="winMerges">0</span></div>
+                        <div class="stat-row"><span>RECORDE:</span><span class="stat-val" id="winRecord">--:--.-</span></div>
+                    </div>
+                    <button class="btn-primary-retro" onclick="restartGame()">JOGAR NOVAMENTE</button>
+                </div>
+
+                <!-- Tela de Game Over -->
+                <div class="game-overlay hidden" id="gameOverOverlay">
+                    <h2 class="overlay-title lose">FIM DE JOGO</h2>
+                    <p class="overlay-text">As peças ultrapassaram a linha limite por muito tempo!</p>
+                    <div class="overlay-stats">
+                        <div class="stat-row"><span>TEMPO:</span><span class="stat-val" id="loseTime">00:00.0</span></div>
+                        <div class="stat-row"><span>MAIOR POLÍGONO:</span><span class="stat-val" id="loseMax">3</span></div>
+                        <div class="stat-row"><span>TOTAL FUSÕES:</span><span class="stat-val" id="loseMerges">0</span></div>
+                    </div>
+                    <button class="btn-primary-retro" onclick="restartGame()">TENTAR DE NOVO</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Painel Lateral HUD -->
+        <aside class="hud-panel">
+            <!-- Tempo e Recorde -->
+            <div class="hud-box">
+                <span class="hud-label">TEMPO (CRESCENTE)</span>
+                <div class="hud-value timer" id="hudTimer">00:00.0</div>
+                <div class="hud-sub">RECORDE: <span id="hudRecord" style="color: var(--neon-green);">--:--.-</span></div>
+            </div>
+
+            <!-- Meta e Progresso -->
+            <div class="hud-box">
+                <span class="hud-label">META → CÍRCULO (∞)</span>
+                <div class="hud-value" id="hudTarget">500 LADOS</div>
+                <div class="progress-track">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <div class="hud-sub" id="hudProgressText">0% CONCLUÍDO</div>
+            </div>
+
+            <!-- Próxima Peça -->
+            <div class="hud-box">
+                <span class="hud-label">PRÓXIMA PEÇA</span>
+                <div class="next-preview-wrap">
+                    <canvas id="nextCanvas" width="76" height="76"></canvas>
+                    <div class="next-info">
+                        <div class="next-name" id="nextName">TRIÂNGULO</div>
+                        <div class="hud-sub" id="nextSidesText">3 LADOS</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Maior Polígono e Fusões -->
+            <div class="hud-grid-2">
+                <div class="hud-box">
+                    <span class="hud-label">MAIOR</span>
+                    <div class="hud-value" id="hudMaxSides" style="color: var(--neon-pink);">3</div>
+                    <div class="hud-sub" id="hudMaxName">Triângulo</div>
+                </div>
+                <div class="hud-box">
+                    <span class="hud-label">FUSÕES</span>
+                    <div class="hud-value" id="hudMerges" style="color: var(--neon-green);">0</div>
+                    <div class="hud-sub">SOMAS</div>
+                </div>
+            </div>
+
+            <!-- Botões de Controle -->
+            <div class="actions-row">
+                <button class="retro-btn" onclick="restartGame()">REINICIAR</button>
+                <button class="retro-btn" id="btnSound" onclick="toggleSound()">SOM: ON</button>
+                <button class="retro-btn full-span" onclick="openRules()">REGRAS DO JOGO</button>
+            </div>
+
+            <div class="controls-hint">
+                MOVER: MOUSE / TOQUE / ← → (A/D)<br>
+                SOLTAR: CLIQUE / TOQUE / ESPAÇO / ↓
+            </div>
+        </aside>
+    </main>
+</div>
+
+<!-- Modal de Regras -->
+<div class="modal-backdrop hidden" id="rulesModal" onclick="closeRules(event)">
+    <div class="modal-box" onclick="event.stopPropagation()">
+        <h2 class="modal-title">COMO JOGAR POLI-TETRIS</h2>
+        <ul class="modal-list">
+            <li><strong>SOLTE COM FÍSICA:</strong> Escolha a posição horizontal no topo e solte. A gravidade puxa a peça para baixo — não é possível controlar a velocidade de queda!</li>
+            <li><strong>SOMA DE POLÍGONOS:</strong> Apenas polígonos com o <strong>mesmo número de lados</strong> se fundem ao se tocarem (ex: 3+3=6, 4+4=8, 5+5=10, 10+10=20...).</li>
+            <li><strong>TAMANHO CRESCENTE:</strong> Quanto mais lados o polígono tiver, maior ele fica na arena.</li>
+            <li><strong>VITÓRIA:</strong> Atinja a meta de lados da dificuldade (100, 500 ou 1000) para formar o <strong>CÍRCULO (∞)</strong> no menor tempo possível!</li>
+            <li><strong>LINHA LIMITE:</strong> Não deixe as peças empilhadas ultrapassarem a linha vermelha no topo por mais de 2,5 segundos.</li>
+        </ul>
+        <button class="btn-primary-retro" onclick="closeRules()">ENTENDI!</button>
+    </div>
+</div>
+
+<script>
+/* ============================================================================
+   POLI-TETRIS — LÓGICA, FÍSICA (MATTER.JS), RENDERIZAÇÃO E ÁUDIO 8-BIT
+   ============================================================================ */
+
+// Dimensões lógicas do poço do jogo (mantidas proporcionais no canvas responsivo)
+const WELL_WIDTH = 400;
+const WELL_HEIGHT = 560;
+const DROP_Y = 44;             // Altura onde a peça fica mirando antes de cair
+const DANGER_LINE_Y = 92;      // Linha limite vermelha
+const DROP_COOLDOWN_MS = 350;  // Intervalo mínimo entre solturas
+const DANGER_LIMIT_MS = 2500;  // Tempo tolerado acima da linha limite
+
+// Configurações de dificuldade
+const DIFFICULTIES = {
+    easy:   { key: 'easy',   label: 'FÁCIL',   target: 100 },
+    medium: { key: 'medium', label: 'MÉDIO',   target: 500 },
+    hard:   { key: 'hard',   label: 'DIFÍCIL', target: 1000 }
+};
+
+// Estado global do jogo
+let currentDifficulty = DIFFICULTIES.medium;
+let gameState = 'ready'; // 'ready' | 'playing' | 'won' | 'gameover'
+let soundEnabled = true;
+
+// Cronômetro e estatísticas
+let timerStarted = false;
+let startTimeMs = 0;
+let elapsedMs = 0;
+let mergeCount = 0;
+let maxSidesReached = 3;
+
+// Controle de mira e peças
+let aimX = WELL_WIDTH / 2;
+let currentPieceSides = 3;
+let nextPieceSides = 4;
+let lastDropTime = 0;
+let keysPressed = { left: false, right: false };
+
+// Controle de perigo (Game Over)
+let dangerElapsedMs = 0;
+let lastDangerBeepTime = 0;
+
+// Efeitos visuais (partículas pixeladas e textos flutuantes)
+let particles = [];
+let floatingTexts = [];
+
+// Referências DOM
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const nextCanvas = document.getElementById('nextCanvas');
+const nextCtx = nextCanvas.getContext('2d');
+const canvasContainer = document.getElementById('canvasContainer');
+
+// Matter.js aliases
+const { Engine, World, Bodies, Body, Events, Composite } = Matter;
+let engine = null;
+let world = null;
+let polygonBodies = [];
+
+/* ============================================================================
+   SINTETIZADOR DE ÁUDIO 8-BIT (WEB AUDIO API - SEM ARQUIVOS EXTERNOS)
+   ============================================================================ */
+let audioCtx = null;
+
+function initAudio() {
+    if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+        }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+    }
+}
+
+function playTone(freq, duration, type = 'square', volume = 0.08, delay = 0) {
+    if (!soundEnabled) return;
+    try {
+        initAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+    } catch (e) {
+        // Ignora erros de áudio caso o navegador bloqueie antes da interação
+    }
+}
+
+const SFX = {
+    drop() {
+        playTone(320, 0.06, 'square', 0.07, 0);
+        playTone(220, 0.07, 'square', 0.06, 0.04);
+    },
+    hit() {
+        playTone(110, 0.04, 'triangle', 0.05, 0);
+    },
+    merge(newSides) {
+        // Tom sobe suavemente conforme o número de lados cresce
+        const base = Math.min(720, 260 + Math.log2(newSides) * 55);
+        playTone(base, 0.07, 'square', 0.08, 0);
+        playTone(base * 1.25, 0.07, 'square', 0.08, 0.055);
+        playTone(base * 1.5, 0.11, 'square', 0.09, 0.11);
+    },
+    danger() {
+        playTone(620, 0.07, 'square', 0.06, 0);
+    },
+    win() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+        const times = [0, 0.1, 0.2, 0.3, 0.45, 0.58];
+        notes.forEach((n, i) => playTone(n, 0.14, 'square', 0.1, times[i]));
+    },
+    gameOver() {
+        const notes = [340, 290, 240, 170];
+        notes.forEach((n, i) => playTone(n, 0.16, 'sawtooth', 0.08, i * 0.14));
+    }
+};
+
+/* ============================================================================
+   NOMENCLATURA, CORES RETRÔ E CÁLCULO DE TAMANHO DOS POLÍGONOS
+   ============================================================================ */
+function getPolygonName(sides) {
+    if (sides >= currentDifficulty.target) return 'CÍRCULO (∞)';
+    const names = {
+        3: 'Triângulo',
+        4: 'Quadrado',
+        5: 'Pentágono',
+        6: 'Hexágono',
+        8: 'Octógono',
+        10: 'Decágono',
+        12: 'Dodecágono',
+        16: 'Hexadecágono',
+        20: 'Icoságono',
+        24: 'Icositetrágono',
+        32: 'Triacontadígono',
+        40: 'Tetracontágono',
+        48: 'Tetracontaoctógono',
+        64: 'Hexacontatetrágono',
+        80: 'Octacontágono',
+        96: 'Eneacontahexágono',
+        128: '128-ágono',
+        160: '160-ágono',
+        192: '192-ágono',
+        256: '256-ágono',
+        320: '320-ágono',
+        384: '384-ágono',
+        512: '512-ágono',
+        640: '640-ágono',
+        768: '768-ágono'
+    };
+    return names[sides] || `${sides}-ágono`;
+}
+
+// Paleta vibrante estilo 8-bit Tetris por nível de lados
+function getPolygonColor(sides, isCircle = false) {
+    if (isCircle || sides >= currentDifficulty.target) {
+        return { fill: '#ffe600', stroke: '#ffffff', text: '#1a1000', glow: '#ffe600' };
+    }
+    const palette = [
+        { fill: '#ff3864', stroke: '#ff9eb5', text: '#ffffff' }, // 3 (vermelho/rosa)
+        { fill: '#00d9ff', stroke: '#a6f4ff', text: '#001e29' }, // 4 (ciano)
+        { fill: '#39ff14', stroke: '#b8ffab', text: '#052900' }, // 5 (verde neon)
+        { fill: '#ff8800', stroke: '#ffd099', text: '#261200' }, // 6 (laranja)
+        { fill: '#b84dff', stroke: '#e2b8ff', text: '#ffffff' }, // 8 (roxo)
+        { fill: '#ffe600', stroke: '#fff7a8', text: '#262200' }, // 10 (amarelo)
+        { fill: '#ff2a85', stroke: '#ff9ec7', text: '#ffffff' }, // 12 (magenta)
+        { fill: '#00ffa6', stroke: '#a8ffe0', text: '#00291b' }, // 16 (menta)
+        { fill: '#3d7eff', stroke: '#a8c6ff', text: '#ffffff' }, // 20 (azul)
+        { fill: '#ff5e3a', stroke: '#ffb8a8', text: '#ffffff' }, // 24+ (coral)
+        { fill: '#d4ff00', stroke: '#f2ffad', text: '#1f2600' }, // 32+ (lima)
+        { fill: '#ff66e5', stroke: '#ffc2f5', text: '#260020' }  // 40+ (rosa claro)
+    ];
+
+    // Mapeia o número de lados de forma determinística e visualmente distinta
+    const idx = Math.floor(Math.log2(sides / 3) * 3) % palette.length;
+    return palette[Math.max(0, idx)];
+}
+
+// Raio cresce suavemente (logaritmicamente) com o nº de lados, limitado para caber bem no poço
+function getPolygonRadius(sides) {
+    const minR = 20;
+    const maxR = 62;
+    const ratio = Math.log2(Math.max(3, sides) / 3) / Math.log2(1000 / 3);
+    const r = minR + ratio * (maxR - minR);
+    return Math.max(minR, Math.min(maxR, r));
+}
+
+// Pool adaptativo de spawn (mantendo sempre as cadeias 3, 4 e 5 para jogabilidade fluida)
+function pickRandomSpawnSides() {
+    let pool = [3, 4, 5];
+    if (maxSidesReached >= 20) {
+        pool = [3, 4, 5, 3, 4, 5, 6, 8, 10];
+    }
+    if (maxSidesReached >= 80 && currentDifficulty.target >= 500) {
+        pool = [3, 4, 5, 6, 8, 10, 6, 8, 10, 12, 16, 20];
+    }
+    if (maxSidesReached >= 250 && currentDifficulty.target >= 1000) {
+        pool = [6, 8, 10, 12, 16, 20, 12, 16, 20, 24, 32, 40];
+    }
+    return pool[Math.floor(Math.random() * pool.length)];
+}
+
+/* ============================================================================
+   MOTOR DE FÍSICA (MATTER.JS) E REGRAS DE COLISÃO / FUSÃO
+   ============================================================================ */
+function setupPhysics() {
+    if (engine) {
+        World.clear(engine.world, false);
+        Engine.clear(engine);
+    }
+
+    engine = Engine.create({
+        positionIterations: 8,
+        velocityIterations: 6
+    });
+    world = engine.world;
+    engine.gravity.y = 1.25;
+    polygonBodies = [];
+
+    // Paredes invisíveis do poço
+    const wallThick = 40;
+    const wallOpts = {
+        isStatic: true,
+        restitution: 0.2,
+        friction: 0.4,
+        label: 'wall'
+    };
+
+    const floor = Bodies.rectangle(WELL_WIDTH / 2, WELL_HEIGHT + wallThick / 2, WELL_WIDTH + wallThick * 2, wallThick, wallOpts);
+    const leftWall = Bodies.rectangle(-wallThick / 2, WELL_HEIGHT / 2, wallThick, WELL_HEIGHT * 2, wallOpts);
+    const rightWall = Bodies.rectangle(WELL_WIDTH + wallThick / 2, WELL_HEIGHT / 2, wallThick, WELL_HEIGHT * 2, wallOpts);
+
+    World.add(world, [floor, leftWall, rightWall]);
+
+    // Evento de colisão para fusão de polígonos iguais
+    Events.on(engine, 'collisionStart', handleCollisions);
+}
+
+function createPolygonBody(x, y, sides, isCircle = false) {
+    const radius = getPolygonRadius(sides);
+    const commonOpts = {
+        restitution: 0.22,
+        friction: 0.35,
+        frictionAir: 0.008,
+        density: 0.002 + Math.min(0.004, sides * 0.00001),
+        label: 'polygon'
+    };
+
+    let body;
+    if (isCircle || sides > 24) {
+        // Acima de 24 lados usamos corpo circular na física para alta performance
+        body = Bodies.circle(x, y, radius, commonOpts);
+    } else {
+        body = Bodies.polygon(x, y, sides, radius, commonOpts);
+    }
+
+    body.customData = {
+        sides: sides,
+        radius: radius,
+        isCircle: isCircle,
+        merged: false,
+        spawnTime: performance.now(),
+        scaleAnim: 0.55 // Animação de pop ao surgir/fundir
+    };
+
+    World.add(world, body);
+    polygonBodies.push(body);
+    return body;
+}
+
+function handleCollisions(event) {
+    if (gameState !== 'playing') return;
+
+    const pairs = event.pairs;
+    let playedHit = false;
+
+    for (let i = 0; i < pairs.length; i++) {
+        const bodyA = pairs[i].bodyA;
+        const bodyB = pairs[i].bodyB;
+
+        if (bodyA.label === 'polygon' && bodyB.label === 'polygon') {
+            const dataA = bodyA.customData;
+            const dataB = bodyB.customData;
+
+            if (!dataA || !dataB || dataA.merged || dataB.merged) continue;
+
+            // Regra principal: polígonos com o MESMO número de lados se fundem somando seus lados!
+            if (dataA.sides === dataB.sides && !dataA.isCircle && !dataB.isCircle) {
+                dataA.merged = true;
+                dataB.merged = true;
+
+                const newSides = dataA.sides + dataB.sides;
+                const midX = (bodyA.position.x + bodyB.position.x) / 2;
+                const midY = (bodyA.position.y + bodyB.position.y) / 2;
+
+                // Remove ambos os corpos imediatamente para evitar dupla fusão
+                removePolygonBody(bodyA);
+                removePolygonBody(bodyB);
+
+                // Verifica se atingiu a meta para formar o CÍRCULO
+                const reachedCircle = newSides >= currentDifficulty.target;
+                const newRadius = getPolygonRadius(newSides);
+                const clampedX = Math.max(newRadius + 4, Math.min(WELL_WIDTH - newRadius - 4, midX));
+                const clampedY = Math.min(WELL_HEIGHT - newRadius - 4, midY);
+
+                const mergedBody = createPolygonBody(clampedX, clampedY, newSides, reachedCircle);
+
+                // Pequeno impulso para cima ao fundir (efeito dinâmico)
+                Body.setVelocity(mergedBody, {
+                    x: (Math.random() - 0.5) * 1.4,
+                    y: -3.2
+                });
+
+                // Atualiza estatísticas
+                mergeCount++;
+                if (newSides > maxSidesReached) {
+                    maxSidesReached = newSides;
+                }
+
+                // Efeitos visuais e sonoros
+                const colorInfo = getPolygonColor(newSides, reachedCircle);
+                spawnMergeParticles(clampedX, clampedY, colorInfo.fill, reachedCircle ? 36 : 16);
+                spawnFloatingText(clampedX, clampedY - 10, reachedCircle ? 'CÍRCULO ∞!' : `${newSides}!`, colorInfo.fill);
+
+                if (reachedCircle) {
+                    SFX.win();
+                    triggerVictory();
+                } else {
+                    SFX.merge(newSides);
+                }
+
+                updateHUD();
+            } else if (!playedHit) {
+                const relVel = Math.hypot(
+                    bodyA.velocity.x - bodyB.velocity.x,
+                    bodyA.velocity.y - bodyB.velocity.y
+                );
+                if (relVel > 2.2) {
+                    SFX.hit();
+                    playedHit = true;
+                }
+            }
+        }
+    }
+}
+
+function removePolygonBody(body) {
+    World.remove(world, body);
+    const idx = polygonBodies.indexOf(body);
+    if (idx !== -1) polygonBodies.splice(idx, 1);
+}
+
+/* ============================================================================
+   PARTÍCULAS PIXELADAS E TEXTOS FLUTUANTES
+   ============================================================================ */
+function spawnMergeParticles(x, y, color, count = 16) {
+    for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = 1.5 + Math.random() * 4.2;
+        particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1,
+            size: 4 + Math.floor(Math.random() * 4),
+            color,
+            life: 1.0
+        });
+    }
+}
+
+function spawnFloatingText(x, y, text, color) {
+    floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        life: 1.0
+    });
+}
+
+/* ============================================================================
+   AÇÕES DO JOGADOR: MIRAR E SOLTAR PEÇA
+   ============================================================================ */
+function clampAimX(x) {
+    const r = getPolygonRadius(currentPieceSides);
+    return Math.max(r + 6, Math.min(WELL_WIDTH - r - 6, x));
+}
+
+function dropCurrentPiece() {
+    if (gameState !== 'playing') return;
+    const now = performance.now();
+    if (now - lastDropTime < DROP_COOLDOWN_MS) return;
+
+    lastDropTime = now;
+
+    // Inicia o cronômetro na primeira peça solta
+    if (!timerStarted) {
+        timerStarted = true;
+        startTimeMs = now;
+    }
+
+    const dropX = clampAimX(aimX);
+    const body = createPolygonBody(dropX, DROP_Y, currentPieceSides, false);
+    // Rotação inicial leve para deixar a física mais natural
+    Body.setAngularVelocity(body, (Math.random() - 0.5) * 0.04);
+
+    SFX.drop();
+
+    // Avança a fila de peças
+    currentPieceSides = nextPieceSides;
+    nextPieceSides = pickRandomSpawnSides();
+    aimX = clampAimX(aimX);
+
+    drawNextPreview();
+    updateHUD();
+}
+
+/* ============================================================================
+   CONTROLE DE ESTADO: INICIAR, VITÓRIA, GAME OVER, DIFICULDADE E RECORDES
+   ============================================================================ */
+function formatTime(ms) {
+    const totalTenths = Math.floor(ms / 100);
+    const tenths = totalTenths % 10;
+    const totalSecs = Math.floor(totalTenths / 10);
+    const secs = totalSecs % 60;
+    const mins = Math.floor(totalSecs / 60);
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
+}
+
+function getRecordKey(diffKey) {
+    return `poli_tetris_record_${diffKey}`;
+}
+
+function getBestRecord(diffKey) {
+    try {
+        const val = localStorage.getItem(getRecordKey(diffKey));
+        return val ? parseFloat(val) : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function saveBestRecord(diffKey, ms) {
+    try {
+        const current = getBestRecord(diffKey);
+        if (current === null || ms < current) {
+            localStorage.setItem(getRecordKey(diffKey), String(ms));
+            return true;
+        }
+    } catch (e) {
+        // Ignora erro de localStorage
+    }
+    return false;
+}
+
+function setDifficulty(diffKey) {
+    currentDifficulty = DIFFICULTIES[diffKey] || DIFFICULTIES.medium;
+    updateDifficultyButtons();
+    restartGame(gameState === 'ready');
+}
+
+function updateDifficultyButtons() {
+    const easyBtn = document.getElementById('btnDiffEasy');
+    const medBtn = document.getElementById('btnDiffMedium');
+    const hardBtn = document.getElementById('btnDiffHard');
+
+    easyBtn.className = 'retro-btn' + (currentDifficulty.key === 'easy' ? ' active-easy' : '');
+    medBtn.className = 'retro-btn' + (currentDifficulty.key === 'medium' ? ' active-medium' : '');
+    hardBtn.className = 'retro-btn' + (currentDifficulty.key === 'hard' ? ' active-hard' : '');
+}
+
+function startGame() {
+    initAudio();
+    document.getElementById('startOverlay').classList.add('hidden');
+    document.getElementById('winOverlay').classList.add('hidden');
+    document.getElementById('gameOverOverlay').classList.add('hidden');
+    gameState = 'playing';
+}
+
+function restartGame(stayOnStartScreen = false) {
+    setupPhysics();
+    timerStarted = false;
+    startTimeMs = 0;
+    elapsedMs = 0;
+    mergeCount = 0;
+    maxSidesReached = 3;
+    dangerElapsedMs = 0;
+    particles = [];
+    floatingTexts = [];
+
+    currentPieceSides = pickRandomSpawnSides();
+    nextPieceSides = pickRandomSpawnSides();
+    aimX = WELL_WIDTH / 2;
+    lastDropTime = 0;
+
+    document.getElementById('dangerBarWrap').style.display = 'none';
+    document.getElementById('winOverlay').classList.add('hidden');
+    document.getElementById('gameOverOverlay').classList.add('hidden');
+
+    if (stayOnStartScreen) {
+        gameState = 'ready';
+        document.getElementById('startOverlay').classList.remove('hidden');
+    } else {
+        gameState = 'playing';
+        document.getElementById('startOverlay').classList.add('hidden');
+    }
+
+    drawNextPreview();
+    updateHUD();
+}
+
+function triggerVictory() {
+    gameState = 'won';
+    if (timerStarted) {
+        elapsedMs = performance.now() - startTimeMs;
+    }
+    saveBestRecord(currentDifficulty.key, elapsedMs);
+    const best = getBestRecord(currentDifficulty.key);
+
+    document.getElementById('winTime').textContent = formatTime(elapsedMs);
+    document.getElementById('winDiff').textContent = `${currentDifficulty.label} (${currentDifficulty.target})`;
+    document.getElementById('winMerges').textContent = mergeCount;
+    document.getElementById('winRecord').textContent = best !== null ? formatTime(best) : '--:--.-';
+    document.getElementById('winOverlay').classList.remove('hidden');
+    document.getElementById('dangerBarWrap').style.display = 'none';
+    updateHUD();
+}
+
+function triggerGameOver() {
+    gameState = 'gameover';
+    SFX.gameOver();
+    document.getElementById('loseTime').textContent = formatTime(elapsedMs);
+    document.getElementById('loseMax').textContent = `${maxSidesReached} (${getPolygonName(maxSidesReached)})`;
+    document.getElementById('loseMerges').textContent = mergeCount;
+    document.getElementById('gameOverOverlay').classList.remove('hidden');
+    document.getElementById('dangerBarWrap').style.display = 'none';
+}
+
+function toggleSound() {
+    soundEnabled = !soundEnabled;
+    document.getElementById('btnSound').textContent = soundEnabled ? 'SOM: ON' : 'SOM: OFF';
+}
+
+function openRules() {
+    document.getElementById('rulesModal').classList.remove('hidden');
+}
+
+function closeRules(e) {
+    if (!e || e.target.id === 'rulesModal') {
+        document.getElementById('rulesModal').classList.add('hidden');
+    }
+}
+
+/* ============================================================================
+   ATUALIZAÇÃO DO HUD E PREVIEW DA PRÓXIMA PEÇA
+   ============================================================================ */
+function updateHUD() {
+    document.getElementById('hudTimer').textContent = formatTime(elapsedMs);
+    document.getElementById('hudTarget').textContent = `${currentDifficulty.target} LADOS`;
+    document.getElementById('hudMaxSides').textContent = maxSidesReached >= currentDifficulty.target ? '∞' : maxSidesReached;
+    document.getElementById('hudMaxName').textContent = getPolygonName(maxSidesReached);
+    document.getElementById('hudMerges').textContent = mergeCount;
+
+    const best = getBestRecord(currentDifficulty.key);
+    document.getElementById('hudRecord').textContent = best !== null ? formatTime(best) : '--:--.-';
+
+    const pct = Math.min(100, Math.round((maxSidesReached / currentDifficulty.target) * 100));
+    document.getElementById('progressFill').style.width = `${pct}%`;
+    document.getElementById('hudProgressText').textContent = `${pct}% CONCLUÍDO`;
+
+    document.getElementById('nextName').textContent = getPolygonName(nextPieceSides).toUpperCase();
+    document.getElementById('nextSidesText').textContent = `${nextPieceSides} LADOS`;
+}
+
+function drawNextPreview() {
+    nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+    // Grade retrô de fundo
+    nextCtx.strokeStyle = 'rgba(255,255,255,0.05)';
+    nextCtx.lineWidth = 1;
+    for (let i = 19; i < 76; i += 19) {
+        nextCtx.beginPath();
+        nextCtx.moveTo(i, 0); nextCtx.lineTo(i, 76);
+        nextCtx.moveTo(0, i); nextCtx.lineTo(76, i);
+        nextCtx.stroke();
+    }
+
+    const r = Math.min(26, getPolygonRadius(nextPieceSides) * 0.85);
+    drawRetroPolygon(nextCtx, 38, 38, r, nextPieceSides, -Math.PI / 2, false);
+}
+
+/* ============================================================================
+   RENDERIZAÇÃO RETRÔ NO CANVAS PRINCIPAL
+   ============================================================================ */
+function drawRetroPolygon(c, x, y, radius, sides, angle, isCircle) {
+    const colors = getPolygonColor(sides, isCircle);
+    c.save();
+    c.translate(x, y);
+    c.rotate(angle);
+
+    // Aura brilhante para o Círculo final
+    if (isCircle) {
+        c.shadowColor = '#ffe600';
+        c.shadowBlur = 18;
+    }
+
+    c.beginPath();
+    if (isCircle || sides >= 40) {
+        c.arc(0, 0, radius, 0, Math.PI * 2);
+    } else {
+        for (let i = 0; i < sides; i++) {
+            const a = (i * Math.PI * 2) / sides;
+            const px = Math.cos(a) * radius;
+            const py = Math.sin(a) * radius;
+            if (i === 0) c.moveTo(px, py);
+            else c.lineTo(px, py);
+        }
+        c.closePath();
+    }
+
+    c.fillStyle = colors.fill;
+    c.fill();
+
+    // Borda externa nítida estilo 8-bit
+    c.lineWidth = 3;
+    c.strokeStyle = colors.stroke;
+    c.stroke();
+
+    // Brilho interno (efeito bloco retrô)
+    c.beginPath();
+    if (isCircle || sides >= 40) {
+        c.arc(0, 0, radius * 0.78, 0, Math.PI * 2);
+    } else {
+        for (let i = 0; i < sides; i++) {
+            const a = (i * Math.PI * 2) / sides;
+            const px = Math.cos(a) * radius * 0.78;
+            const py = Math.sin(a) * radius * 0.78;
+            if (i === 0) c.moveTo(px, py);
+            else c.lineTo(px, py);
+        }
+        c.closePath();
+    }
+    c.lineWidth = 1.5;
+    c.strokeStyle = 'rgba(0, 0, 0, 0.25)';
+    c.stroke();
+
+    // Desfaz rotação para o número ficar sempre legível na horizontal
+    c.rotate(-angle);
+    c.shadowBlur = 0;
+
+    const label = isCircle ? '∞' : String(sides);
+    const fontSize = Math.max(9, Math.min(20, Math.floor(radius * (label.length >= 3 ? 0.52 : 0.72))));
+    c.font = `bold ${fontSize}px "Press Start 2P", monospace`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+
+    // Sombra do número para contraste máximo
+    c.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    c.fillText(label, 1.5, 2);
+    c.fillStyle = colors.text;
+    c.fillText(label, 0, 0.5);
+
+    c.restore();
+}
+
+function renderScene(now) {
+    // Escala do canvas lógico (400x560) para o tamanho real do dispositivo
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvasContainer.getBoundingClientRect();
+    const targetW = Math.floor(rect.width * dpr);
+    const targetH = Math.floor(rect.height * dpr);
+
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+    }
+
+    ctx.save();
+    ctx.scale(canvas.width / WELL_WIDTH, canvas.height / WELL_HEIGHT);
+
+    // Fundo do poço com grade estilo Tetris clássico
+    ctx.fillStyle = '#080912';
+    ctx.fillRect(0, 0, WELL_WIDTH, WELL_HEIGHT);
+
+    ctx.strokeStyle = 'rgba(110, 120, 181, 0.08)';
+    ctx.lineWidth = 1;
+    for (let x = 40; x < WELL_WIDTH; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, WELL_HEIGHT); ctx.stroke();
+    }
+    for (let y = 40; y < WELL_HEIGHT; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WELL_WIDTH, y); ctx.stroke();
+    }
+
+    // Linha Limite vermelha tracejada
+    const inDanger = dangerElapsedMs > 0;
+    ctx.save();
+    ctx.setLineDash([8, 6]);
+    ctx.lineWidth = inDanger ? 3 : 2;
+    ctx.strokeStyle = inDanger && Math.floor(now / 120) % 2 === 0 ? '#ffffff' : '#ff2233';
+    ctx.beginPath();
+    ctx.moveTo(0, DANGER_LINE_Y);
+    ctx.lineTo(WELL_WIDTH, DANGER_LINE_Y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.font = '7px "Press Start 2P", monospace';
+    ctx.fillStyle = 'rgba(255, 50, 70, 0.85)';
+    ctx.textAlign = 'right';
+    ctx.fillText('LINHA LIMITE', WELL_WIDTH - 6, DANGER_LINE_Y - 6);
+    ctx.restore();
+
+    // Mira e peça atual no topo (quando jogando e fora de cooldown)
+    if (gameState === 'playing') {
+        const clampedX = clampAimX(aimX);
+
+        // Linha guia vertical pontilhada
+        ctx.save();
+        ctx.setLineDash([4, 6]);
+        ctx.strokeStyle = 'rgba(0, 240, 255, 0.28)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(clampedX, DROP_Y);
+        ctx.lineTo(clampedX, WELL_HEIGHT);
+        ctx.stroke();
+        ctx.restore();
+
+        // Peça pronta para soltar
+        const readyToDrop = (now - lastDropTime) >= DROP_COOLDOWN_MS;
+        if (readyToDrop) {
+            const r = getPolygonRadius(currentPieceSides);
+            drawRetroPolygon(ctx, clampedX, DROP_Y, r, currentPieceSides, -Math.PI / 2, false);
+        }
+    }
+
+    // Desenha todos os polígonos físicos
+    for (let i = 0; i < polygonBodies.length; i++) {
+        const b = polygonBodies[i];
+        const d = b.customData;
+        if (!d) continue;
+
+        if (d.scaleAnim < 1) {
+            d.scaleAnim = Math.min(1, d.scaleAnim + 0.09);
+        }
+
+        drawRetroPolygon(
+            ctx,
+            b.position.x,
+            b.position.y,
+            d.radius * d.scaleAnim,
+            d.sides,
+            b.angle,
+            d.isCircle
+        );
+    }
+
+    // Partículas pixeladas
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.14;
+        p.life -= 0.032;
+
+        if (p.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+        }
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    }
+    ctx.globalAlpha = 1;
+
+    // Textos flutuantes de fusão
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 1.1;
+        ft.life -= 0.022;
+
+        if (ft.life <= 0) {
+            floatingTexts.splice(i, 1);
+            continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = ft.life;
+        ctx.font = 'bold 12px "Press Start 2P", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#000';
+        ctx.fillText(ft.text, ft.x + 2, ft.y + 2);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    }
+
+    ctx.restore();
+}
+
+/* ============================================================================
+   LOOP PRINCIPAL DO JOGO
+   ============================================================================ */
+let lastFrameTime = performance.now();
+
+function gameLoop(now) {
+    const dt = Math.min(32, now - lastFrameTime);
+    lastFrameTime = now;
+
+    if (gameState === 'playing') {
+        // Movimento por teclado (setas ou A/D)
+        const moveSpeed = 0.34 * dt;
+        if (keysPressed.left) aimX = clampAimX(aimX - moveSpeed);
+        if (keysPressed.right) aimX = clampAimX(aimX + moveSpeed);
+
+        // Atualiza física Matter.js
+        Engine.update(engine, dt);
+
+        // Atualiza cronômetro
+        if (timerStarted) {
+            elapsedMs = now - startTimeMs;
+            document.getElementById('hudTimer').textContent = formatTime(elapsedMs);
+        }
+
+        // Verifica condição de perigo (peças assentadas acima da linha limite)
+        let anyOverLine = false;
+        for (let i = 0; i < polygonBodies.length; i++) {
+            const b = polygonBodies[i];
+            const d = b.customData;
+            if (!d) continue;
+            // Ignora peças que acabaram de ser soltas (1.2s de carência)
+            if (now - d.spawnTime < 1200) continue;
+
+            if (b.position.y - d.radius < DANGER_LINE_Y) {
+                anyOverLine = true;
+                break;
+            }
+        }
+
+        const dangerWrap = document.getElementById('dangerBarWrap');
+        const dangerFill = document.getElementById('dangerBarFill');
+
+        if (anyOverLine) {
+            dangerElapsedMs += dt;
+            dangerWrap.style.display = 'block';
+            dangerFill.style.width = `${Math.min(100, (dangerElapsedMs / DANGER_LIMIT_MS) * 100)}%`;
+
+            if (now - lastDangerBeepTime > 450) {
+                SFX.danger();
+                lastDangerBeepTime = now;
+            }
+
+            if (dangerElapsedMs >= DANGER_LIMIT_MS) {
+                triggerGameOver();
+            }
+        } else {
+            dangerElapsedMs = Math.max(0, dangerElapsedMs - dt * 2);
+            if (dangerElapsedMs <= 0) {
+                dangerWrap.style.display = 'none';
+            } else {
+                dangerFill.style.width = `${Math.min(100, (dangerElapsedMs / DANGER_LIMIT_MS) * 100)}%`;
+            }
+        }
+    }
+
+    renderScene(now);
+    requestAnimationFrame(gameLoop);
+}
+
+/* ============================================================================
+   EVENTOS DE ENTRADA (MOUSE, TOQUE E TECLADO)
+   ============================================================================ */
+function getWellXFromClientX(clientX) {
+    const rect = canvas.getBoundingClientRect();
+    const ratio = (clientX - rect.left) / rect.width;
+    return clampAimX(ratio * WELL_WIDTH);
+}
+
+canvas.addEventListener('mousemove', (e) => {
+    if (gameState !== 'playing') return;
+    aimX = getWellXFromClientX(e.clientX);
+});
+
+canvas.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || gameState !== 'playing') return;
+    aimX = getWellXFromClientX(e.clientX);
+    dropCurrentPiece();
+});
+
+canvas.addEventListener('touchstart', (e) => {
+    if (gameState !== 'playing') return;
+    e.preventDefault();
+    const touch = e.touches[0];
+    aimX = getWellXFromClientX(touch.clientX);
+}, { passive: false });
+
+canvas.addEventListener('touchmove', (e) => {
+    if (gameState !== 'playing') return;
+    e.preventDefault();
+    const touch = e.touches[0];
+    aimX = getWellXFromClientX(touch.clientX);
+}, { passive: false });
+
+canvas.addEventListener('touchend', (e) => {
+    if (gameState !== 'playing') return;
+    e.preventDefault();
+    dropCurrentPiece();
+}, { passive: false });
+
+window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        keysPressed.left = true;
+    } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        keysPressed.right = true;
+    } else if (e.key === ' ' || e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+        if (gameState === 'playing') {
+            e.preventDefault();
+            dropCurrentPiece();
+        }
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        keysPressed.left = false;
+    } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        keysPressed.right = false;
+    }
+});
+
+/* ============================================================================
+   INICIALIZAÇÃO
+   ============================================================================ */
+window.onload = function () {
+    updateDifficultyButtons();
+    restartGame(true);
+    lastFrameTime = performance.now();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
