@@ -1,4 +1,4 @@
-# POLI-TETRIS 🔺🔷⭕
+# POLI-TETRIS
 
 Um jogo educativo de matemática no navegador com física 2D em tempo real e visual retrô inspirado no Tetris clássico. O objetivo é simples e desafiador: **fundir polígonos iguais somando seus lados até alcançar o Círculo (∞) no menor tempo possível.**
 
