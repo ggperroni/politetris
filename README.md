@@ -23,17 +23,17 @@ Um jogo educativo de matemática no navegador com física 2D em tempo real e vis
 - **Física 2D Real:** Desenvolvido com [Matter.js](https://brm.io/matter-js/) para colisões, rotações e empilhamento realistas.
 - **Visual Retrô:** Estética de arcade antigo com bordas de tijolos, efeito CRT (scanlines) e tipografia pixelada.
 - **Áudio 8-bit:** Efeitos sonoros sintetizados diretamente no navegador via Web Audio API (com botão de mudo).
-- **Zero Dependências de Instalação:** Todo o jogo roda em um único arquivo HTML (`politetris.html`).
+- **Zero Dependências de Instalação:** Todo o jogo roda em um único arquivo HTML (`index.html`).
 
 ## 🚀 Como Executar
 
 Não é necessário instalar nada ou configurar servidor:
 
-1. Faça o download ou clone este repositório:
+1. Acesse o site do Poli-Tetris para jogar:
    ```bash
-   git clone https://github.com/seu-usuario/poli-tetris.git
+   ggperroni.github.io/politetris/
    ```
-2. Abra o arquivo `poli_tetris.html` diretamente no seu navegador.
+2. É só isso! Divirta-se!!
 
 ## 🛠️ Tecnologias Utilizadas
 
