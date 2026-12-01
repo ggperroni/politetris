@@ -23,7 +23,7 @@ Um jogo educativo de matemática no navegador com física 2D em tempo real e vis
 - **Física 2D Real:** Desenvolvido com [Matter.js](https://brm.io/matter-js/) para colisões, rotações e empilhamento realistas.
 - **Visual Retrô:** Estética de arcade antigo com bordas de tijolos, efeito CRT (scanlines) e tipografia pixelada.
 - **Áudio 8-bit:** Efeitos sonoros sintetizados diretamente no navegador via Web Audio API (com botão de mudo).
-- **Zero Dependências de Instalação:** Todo o jogo roda em um único arquivo HTML (`poli_tetris.html`).
+- **Zero Dependências de Instalação:** Todo o jogo roda em um único arquivo HTML (`politetris.html`).
 
 ## 🚀 Como Executar
 
