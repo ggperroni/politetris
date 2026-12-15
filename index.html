@@ -516,6 +516,88 @@
             color: var(--text-main);
         }
 
+        /* Ranking online */
+        .overlay-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .score-submit {
+            width: 100%;
+            max-width: 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .submit-status {
+            font-size: 0.55rem;
+            line-height: 1.6;
+            color: var(--neon-cyan);
+            min-height: 1em;
+        }
+
+        .submit-status.error { color: var(--danger-red); }
+        .submit-status.ok { color: var(--neon-green); }
+
+        .submit-row {
+            display: flex;
+            gap: 6px;
+            width: 100%;
+        }
+
+        .submit-row.hidden { display: none; }
+
+        .retro-input {
+            flex: 1;
+            min-width: 0;
+            font-family: var(--font-retro);
+            font-size: 0.62rem;
+            padding: 9px 8px;
+            background: #0c0d1a;
+            color: var(--neon-yellow);
+            border: 3px solid var(--border-mid);
+            text-transform: uppercase;
+            outline: none;
+        }
+
+        .retro-input:focus { border-color: var(--neon-cyan); }
+
+        .lb-list {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-size: 0.6rem;
+            min-height: 120px;
+        }
+
+        .lb-list li {
+            display: grid;
+            grid-template-columns: 2.6em 1fr auto;
+            gap: 8px;
+            padding: 6px 8px;
+            background: #15172b;
+            border: 2px solid var(--border-mid);
+        }
+
+        .lb-list li.lb-msg {
+            display: block;
+            text-align: center;
+            color: var(--text-main);
+            border-style: dashed;
+        }
+
+        .lb-list .lb-pos { color: var(--neon-cyan); }
+        .lb-list .lb-time { color: var(--neon-yellow); }
+        .lb-list li:nth-child(1) .lb-pos { color: var(--neon-yellow); }
+
         .modal-list strong {
             color: var(--neon-cyan);
         }
@@ -558,9 +640,9 @@
             <span class="game-subtitle">FUNDA POLÍGONOS ATÉ FORMAR O CÍRCULO!</span>
         </div>
         <div class="difficulty-bar" role="group" aria-label="Dificuldade">
-            <button class="retro-btn" id="btnDiffEasy" onclick="setDifficulty('easy')">FÁCIL (100)</button>
-            <button class="retro-btn" id="btnDiffMedium" onclick="setDifficulty('medium')">MÉDIO (500)</button>
-            <button class="retro-btn" id="btnDiffHard" onclick="setDifficulty('hard')">DIFÍCIL (1000)</button>
+            <button class="retro-btn" id="btnDiffEasy" data-diff="easy">FÁCIL (300)</button>
+            <button class="retro-btn" id="btnDiffMedium" data-diff="medium">MÉDIO (1500)</button>
+            <button class="retro-btn" id="btnDiffHard" data-diff="hard">DIFÍCIL (4000)</button>
         </div>
     </header>
 
@@ -578,10 +660,10 @@
                 <div class="game-overlay" id="startOverlay">
                     <h2 class="overlay-title start">PRONTO PARA JOGAR?</h2>
                     <p class="overlay-text">
-                        Solte polígonos e junte peças com o <strong>mesmo número de lados</strong> para somá-los (ex: 5+5=10).<br><br>
+                        Solte polígonos e junte peças cujos lados sejam <strong>múltiplos</strong> um do outro para somá-los (ex: 3+6=9, 5+5=10).<br><br>
                         Chegue à meta para formar o <strong>CÍRCULO (∞)</strong> no menor tempo possível!
                     </p>
-                    <button class="btn-primary-retro" onclick="startGame()">INICIAR JOGO</button>
+                    <button class="btn-primary-retro" id="btnStart">INICIAR JOGO</button>
                 </div>
 
                 <!-- Tela de Vitória -->
@@ -594,7 +676,18 @@
                         <div class="stat-row"><span>TOTAL FUSÕES:</span><span class="stat-val" id="winMerges">0</span></div>
                         <div class="stat-row"><span>RECORDE:</span><span class="stat-val" id="winRecord">--:--.-</span></div>
                     </div>
-                    <button class="btn-primary-retro" onclick="restartGame()">JOGAR NOVAMENTE</button>
+                    <!-- Envio para o ranking online -->
+                    <div class="score-submit">
+                        <div class="submit-status" id="submitStatus"></div>
+                        <div class="submit-row hidden" id="submitRow">
+                            <input type="text" id="playerName" class="retro-input" maxlength="12" placeholder="SEU NOME" autocomplete="off" spellcheck="false">
+                            <button class="retro-btn" id="btnSubmitScore">ENVIAR</button>
+                        </div>
+                    </div>
+                    <div class="overlay-actions">
+                        <button class="btn-primary-retro" data-action="restart">JOGAR NOVAMENTE</button>
+                        <button class="retro-btn" data-action="leaderboard">RANKING</button>
+                    </div>
                 </div>
 
                 <!-- Tela de Game Over -->
@@ -606,7 +699,7 @@
                         <div class="stat-row"><span>MAIOR POLÍGONO:</span><span class="stat-val" id="loseMax">3</span></div>
                         <div class="stat-row"><span>TOTAL FUSÕES:</span><span class="stat-val" id="loseMerges">0</span></div>
                     </div>
-                    <button class="btn-primary-retro" onclick="restartGame()">TENTAR DE NOVO</button>
+                    <button class="btn-primary-retro" data-action="restart">TENTAR DE NOVO</button>
                 </div>
             </div>
         </section>
@@ -618,12 +711,13 @@
                 <span class="hud-label">TEMPO (CRESCENTE)</span>
                 <div class="hud-value timer" id="hudTimer">00:00.0</div>
                 <div class="hud-sub">RECORDE: <span id="hudRecord" style="color: var(--neon-green);">--:--.-</span></div>
+                <div class="hud-sub" id="hudRanked">RANKING: OFFLINE</div>
             </div>
 
             <!-- Meta e Progresso -->
             <div class="hud-box">
                 <span class="hud-label">META → CÍRCULO (∞)</span>
-                <div class="hud-value" id="hudTarget">500 LADOS</div>
+                <div class="hud-value" id="hudTarget">1500 LADOS</div>
                 <div class="progress-track">
                     <div class="progress-fill" id="progressFill"></div>
                 </div>
@@ -658,9 +752,10 @@
 
             <!-- Botões de Controle -->
             <div class="actions-row">
-                <button class="retro-btn" onclick="restartGame()">REINICIAR</button>
-                <button class="retro-btn" id="btnSound" onclick="toggleSound()">SOM: ON</button>
-                <button class="retro-btn full-span" onclick="openRules()">REGRAS DO JOGO</button>
+                <button class="retro-btn" data-action="restart">REINICIAR</button>
+                <button class="retro-btn" id="btnSound">SOM: ON</button>
+                <button class="retro-btn" data-action="leaderboard">RANKING</button>
+                <button class="retro-btn" id="btnRules">REGRAS</button>
             </div>
 
             <div class="controls-hint">
@@ -672,17 +767,32 @@
 </div>
 
 <!-- Modal de Regras -->
-<div class="modal-backdrop hidden" id="rulesModal" onclick="closeRules(event)">
-    <div class="modal-box" onclick="event.stopPropagation()">
+<div class="modal-backdrop hidden" id="rulesModal">
+    <div class="modal-box">
         <h2 class="modal-title">COMO JOGAR POLI-TETRIS</h2>
         <ul class="modal-list">
             <li><strong>SOLTE COM FÍSICA:</strong> Escolha a posição horizontal no topo e solte. A gravidade puxa a peça para baixo — não é possível controlar a velocidade de queda!</li>
-            <li><strong>SOMA DE POLÍGONOS:</strong> Apenas polígonos com o <strong>mesmo número de lados</strong> se fundem ao se tocarem (ex: 3+3=6, 4+4=8, 5+5=10, 10+10=20...).</li>
-            <li><strong>TAMANHO CRESCENTE:</strong> Quanto mais lados o polígono tiver, maior ele fica na arena.</li>
-            <li><strong>VITÓRIA:</strong> Atinja a meta de lados da dificuldade (100, 500 ou 1000) para formar o <strong>CÍRCULO (∞)</strong> no menor tempo possível!</li>
-            <li><strong>LINHA LIMITE:</strong> Não deixe as peças empilhadas ultrapassarem a linha vermelha no topo por mais de 2,5 segundos.</li>
+            <li><strong>SOMA DE POLÍGONOS:</strong> Polígonos se fundem ao se tocarem quando o número de lados de um é <strong>múltiplo</strong> do outro (ex: 3+6=9, 4+12=16, 5+5=10). Peças como 3 e 4 não combinam!</li>
+            <li><strong>TAMANHO E PESO:</strong> Quanto mais lados o polígono tiver, maior e mais pesado ele fica. Peças pesadas que esbarram nas leves as arremessam pela arena!</li>
+            <li><strong>VITÓRIA:</strong> Atinja a meta de lados da dificuldade (300, 1500 ou 4000) para formar o <strong>CÍRCULO (∞)</strong> no menor tempo possível!</li>
+            <li><strong>DIFICULDADE:</strong> No médio e no difícil a gravidade é mais forte, aparecem peças primas (7, 11, 13) que só combinam com seus múltiplos, e o tempo tolerado acima da linha limite cai (2,5s / 2s / 1,5s).</li>
+            <li><strong>LINHA LIMITE:</strong> Não deixe as peças empilhadas ultrapassarem a linha vermelha no topo por mais tempo que o permitido.</li>
         </ul>
-        <button class="btn-primary-retro" onclick="closeRules()">ENTENDI!</button>
+        <button class="btn-primary-retro" id="btnCloseRules">ENTENDI!</button>
+    </div>
+</div>
+
+<!-- Modal do Ranking Online -->
+<div class="modal-backdrop hidden" id="leaderboardModal">
+    <div class="modal-box">
+        <h2 class="modal-title">RANKING — MELHORES TEMPOS</h2>
+        <div class="difficulty-bar" role="group" aria-label="Dificuldade do ranking">
+            <button class="retro-btn" data-lb-diff="easy">FÁCIL</button>
+            <button class="retro-btn" data-lb-diff="medium">MÉDIO</button>
+            <button class="retro-btn" data-lb-diff="hard">DIFÍCIL</button>
+        </div>
+        <ol class="lb-list" id="lbList"></ol>
+        <button class="btn-primary-retro" id="btnCloseLeaderboard">FECHAR</button>
     </div>
 </div>
 
@@ -690,6 +800,20 @@
 /* ============================================================================
    POLI-TETRIS — LÓGICA, FÍSICA (MATTER.JS), RENDERIZAÇÃO E ÁUDIO 8-BIT
    ============================================================================ */
+// Todo o jogo roda dentro de uma função isolada: nenhuma variável (tempo,
+// dificuldade, peças...) fica acessível pelo console do navegador.
+(() => {
+'use strict';
+
+/* ----------------------------------------------------------------------------
+   RANKING ONLINE (SUPABASE)
+   Preencha com os dados do seu projeto (Project Settings → API).
+   A chave "anon"/"publishable" é pública por design: a segurança fica nas
+   funções e nas políticas RLS do banco (veja supabase/leaderboard.sql).
+   ---------------------------------------------------------------------------- */
+const SUPABASE_URL = 'https://rjgxvblqmdouwthkdkza.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_IuLcjUT_5tXWCOFCRDBH9A_LBunKND0';  // chave pública (publishable)
+const LEADERBOARD_ENABLED = Boolean(SUPABASE_URL && SUPABASE_KEY);
 
 // Dimensões lógicas do poço do jogo (mantidas proporcionais no canvas responsivo)
 const WELL_WIDTH = 400;
@@ -697,14 +821,18 @@ const WELL_HEIGHT = 560;
 const DROP_Y = 44;             // Altura onde a peça fica mirando antes de cair
 const DANGER_LINE_Y = 92;      // Linha limite vermelha
 const DROP_COOLDOWN_MS = 350;  // Intervalo mínimo entre solturas
-const DANGER_LIMIT_MS = 2500;  // Tempo tolerado acima da linha limite
 
 // Configurações de dificuldade
+// Como peças com lados múltiplos se fundem (ex: 3 com 6), as metas são maiores e
+// cada nível adiciona peças "primas" (7, 11, 13) que só combinam com seus próprios múltiplos.
 const DIFFICULTIES = {
-    easy:   { key: 'easy',   label: 'FÁCIL',   target: 100 },
-    medium: { key: 'medium', label: 'MÉDIO',   target: 500 },
-    hard:   { key: 'hard',   label: 'DIFÍCIL', target: 1000 }
+    easy:   { key: 'easy',   label: 'FÁCIL',   target: 300,  gravity: 1.30, dangerLimit: 2500, extraPool: [] },
+    medium: { key: 'medium', label: 'MÉDIO',   target: 1500, gravity: 1.45, dangerLimit: 2000, extraPool: [7] },
+    hard:   { key: 'hard',   label: 'DIFÍCIL', target: 4000, gravity: 1.60, dangerLimit: 1500, extraPool: [7, 11, 13] }
 };
+// Congela as regras para que não possam ser alteradas em tempo de execução
+Object.values(DIFFICULTIES).forEach(d => { Object.freeze(d.extraPool); Object.freeze(d); });
+Object.freeze(DIFFICULTIES);
 
 // Estado global do jogo
 let currentDifficulty = DIFFICULTIES.medium;
@@ -732,6 +860,13 @@ let lastDangerBeepTime = 0;
 // Efeitos visuais (partículas pixeladas e textos flutuantes)
 let particles = [];
 let floatingTexts = [];
+
+// Partida atual para o ranking: id/semente vêm do servidor e todo drop/fusão
+// é registrado para o servidor rejogar e validar a partida no final.
+let currentRun = { id: null, ranked: false, beginPromise: null, events: [] };
+let pendingRun = null;      // partida pré-criada no servidor (pronta para a próxima)
+let prefetchingRun = false;
+let rngState = 1;           // estado do gerador pseudoaleatório (semente)
 
 // Referências DOM
 const canvas = document.getElementById('gameCanvas');
@@ -882,19 +1017,46 @@ function getPolygonRadius(sides) {
     return Math.max(minR, Math.min(maxR, r));
 }
 
-// Pool adaptativo de spawn (mantendo sempre as cadeias 3, 4 e 5 para jogabilidade fluida)
+// Pool adaptativo de spawn: cresce conforme o progresso relativo à meta da dificuldade.
+// As peças "primas" da dificuldade (7, 11, 13) aparecem sempre e atrapalham o empilhamento.
+// A sequência de peças vem de uma semente sorteada pelo servidor, assim ele consegue
+// conferir que cada peça solta é realmente a que o jogo sorteou.
+// ATENÇÃO: precisa bater com _pt_xorshift/_pt_pick/_pt_pool em supabase/leaderboard.sql.
+function xorshift32() {
+    let x = rngState;
+    x ^= x << 13;
+    x ^= x >>> 17;
+    x ^= x << 5;
+    rngState = x >>> 0;
+    return rngState;
+}
+
+function pickFromPool(pool) {
+    return pool[Math.floor((xorshift32() * pool.length) / 4294967296)];
+}
+
 function pickRandomSpawnSides() {
+    const target = currentDifficulty.target;
+    // Comparações inteiras (6%, 20%, 45% da meta) para bater exatamente com o servidor
     let pool = [3, 4, 5];
-    if (maxSidesReached >= 20) {
-        pool = [3, 4, 5, 3, 4, 5, 6, 8, 10];
-    }
-    if (maxSidesReached >= 80 && currentDifficulty.target >= 500) {
-        pool = [3, 4, 5, 6, 8, 10, 6, 8, 10, 12, 16, 20];
-    }
-    if (maxSidesReached >= 250 && currentDifficulty.target >= 1000) {
-        pool = [6, 8, 10, 12, 16, 20, 12, 16, 20, 24, 32, 40];
-    }
-    return pool[Math.floor(Math.random() * pool.length)];
+    if (maxSidesReached * 100 >= target * 6)  pool = pool.concat([3, 4, 5, 6, 8, 10]);
+    if (maxSidesReached * 5 >= target)        pool = pool.concat([6, 8, 10, 12, 16, 20]);
+    if (maxSidesReached * 100 >= target * 45 && target >= 1500) pool = pool.concat([12, 16, 20, 24, 30, 40]);
+    pool = pool.concat(currentDifficulty.extraPool);
+    return pickFromPool(pool);
+}
+
+// Regra de fusão: o número de lados de uma peça é múltiplo do da outra (ex: 3 e 6, 4 e 12, 5 e 5)
+function canMerge(sidesA, sidesB) {
+    const big = Math.max(sidesA, sidesB);
+    const small = Math.min(sidesA, sidesB);
+    return small > 0 && big % small === 0;
+}
+
+// Densidade cresce com o nº de lados: peças maiores são muito mais pesadas
+// (massa = densidade × área, então o peso cresce mais rápido que o tamanho)
+function getPolygonDensity(sides) {
+    return 0.0015 * (1 + 0.6 * Math.log2(Math.max(3, sides) / 3));
 }
 
 /* ============================================================================
@@ -907,11 +1069,12 @@ function setupPhysics() {
     }
 
     engine = Engine.create({
-        positionIterations: 8,
-        velocityIterations: 6
+        positionIterations: 12,
+        velocityIterations: 10,
+        constraintIterations: 4
     });
     world = engine.world;
-    engine.gravity.y = 1.25;
+    engine.gravity.y = currentDifficulty.gravity;
     polygonBodies = [];
 
     // Paredes invisíveis do poço
@@ -935,11 +1098,15 @@ function setupPhysics() {
 
 function createPolygonBody(x, y, sides, isCircle = false) {
     const radius = getPolygonRadius(sides);
+    // 0 = peça mínima, 1 = peça máxima — peças leves quicam mais, pesadas caem "seco"
+    const heaviness = Math.min(1, Math.log2(Math.max(3, sides) / 3) / Math.log2(1000 / 3));
     const commonOpts = {
-        restitution: 0.22,
-        friction: 0.35,
-        frictionAir: 0.008,
-        density: 0.002 + Math.min(0.004, sides * 0.00001),
+        restitution: 0.32 - heaviness * 0.22,
+        friction: 0.3 + heaviness * 0.2,
+        frictionStatic: 0.5 + heaviness * 0.4,
+        frictionAir: 0.01 - heaviness * 0.006,
+        density: getPolygonDensity(sides),
+        slop: 0.03,
         label: 'polygon'
     };
 
@@ -972,6 +1139,8 @@ function handleCollisions(event) {
     let playedHit = false;
 
     for (let i = 0; i < pairs.length; i++) {
+        // Para imediatamente após a vitória/derrota (nenhum evento depois do fim)
+        if (gameState !== 'playing') break;
         const bodyA = pairs[i].bodyA;
         const bodyB = pairs[i].bodyB;
 
@@ -981,8 +1150,8 @@ function handleCollisions(event) {
 
             if (!dataA || !dataB || dataA.merged || dataB.merged) continue;
 
-            // Regra principal: polígonos com o MESMO número de lados se fundem somando seus lados!
-            if (dataA.sides === dataB.sides && !dataA.isCircle && !dataB.isCircle) {
+            // Regra principal: polígonos cujos lados são MÚLTIPLOS um do outro se fundem somando seus lados!
+            if (canMerge(dataA.sides, dataB.sides) && !dataA.isCircle && !dataB.isCircle) {
                 dataA.merged = true;
                 dataB.merged = true;
 
@@ -1008,6 +1177,9 @@ function handleCollisions(event) {
                     y: -3.2
                 });
 
+                // Registra a fusão no log da partida (validado pelo servidor)
+                logRunEvent([1, runClockMs(), dataA.sides, dataB.sides]);
+
                 // Atualiza estatísticas
                 mergeCount++;
                 if (newSides > maxSidesReached) {
@@ -1027,18 +1199,55 @@ function handleCollisions(event) {
                 }
 
                 updateHUD();
-            } else if (!playedHit) {
-                const relVel = Math.hypot(
-                    bodyA.velocity.x - bodyB.velocity.x,
-                    bodyA.velocity.y - bodyB.velocity.y
-                );
-                if (relVel > 2.2) {
-                    SFX.hit();
-                    playedHit = true;
+            } else {
+                const knocked = applyWeightKnockback(bodyA, bodyB);
+                if (!playedHit) {
+                    const relVel = Math.hypot(
+                        bodyA.velocity.x - bodyB.velocity.x,
+                        bodyA.velocity.y - bodyB.velocity.y
+                    );
+                    if (knocked || relVel > 2.2) {
+                        SFX.hit();
+                        playedHit = true;
+                    }
                 }
             }
         }
     }
+}
+
+// Peças pesadas que esbarram em peças leves as arremessam para longe.
+// O empurrão é proporcional à velocidade de impacto e à diferença de massa.
+function applyWeightKnockback(bodyA, bodyB) {
+    const heavy = bodyA.mass >= bodyB.mass ? bodyA : bodyB;
+    const light = heavy === bodyA ? bodyB : bodyA;
+    const ratio = heavy.mass / light.mass;
+    if (ratio < 1.6) return false;
+
+    let dx = light.position.x - heavy.position.x;
+    let dy = light.position.y - heavy.position.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    dx /= dist;
+    dy /= dist;
+
+    // Velocidade com que a peça pesada avança em direção à leve
+    const approach = (heavy.velocity.x - light.velocity.x) * dx + (heavy.velocity.y - light.velocity.y) * dy;
+    if (approach < 0.8) return false;
+
+    const strength = Math.min(11, approach * Math.min(2.4, 0.35 * Math.log2(ratio) + 0.3));
+    // Quando a peça leve está embaixo, ela é lançada para o lado (e um pouco para cima)
+    let outX = dx;
+    if (dy > 0.5 && Math.abs(outX) < 0.35) outX = (outX >= 0 ? 1 : -1) * 0.6;
+    const vx = light.velocity.x + outX * strength;
+    const vy = Math.max(-11, light.velocity.y + Math.min(dy, 0) * strength - strength * 0.45);
+    Body.setVelocity(light, { x: vx, y: vy });
+    Body.setAngularVelocity(light, light.angularVelocity + (Math.random() - 0.5) * 0.25 * Math.min(1, strength / 5));
+
+    if (strength > 3.5) {
+        const color = getPolygonColor(light.customData.sides, light.customData.isCircle).fill;
+        spawnMergeParticles(light.position.x, light.position.y, color, 6);
+    }
+    return true;
 }
 
 function removePolygonBody(body) {
@@ -1091,11 +1300,15 @@ function dropCurrentPiece() {
 
     lastDropTime = now;
 
-    // Inicia o cronômetro na primeira peça solta
+    // Inicia o cronômetro na primeira peça solta (e avisa o servidor para ele
+    // marcar o horário real de início — base da checagem de tempo)
     if (!timerStarted) {
         timerStarted = true;
         startTimeMs = now;
+        beginRankedRun();
     }
+
+    logRunEvent([0, Math.round(now - startTimeMs), currentPieceSides]);
 
     const dropX = clampAimX(aimX);
     const body = createPolygonBody(dropX, DROP_Y, currentPieceSides, false);
@@ -1126,7 +1339,7 @@ function formatTime(ms) {
 }
 
 function getRecordKey(diffKey) {
-    return `poli_tetris_record_${diffKey}`;
+    return `poli_tetris_record_v2_${diffKey}`;
 }
 
 function getBestRecord(diffKey) {
@@ -1186,6 +1399,7 @@ function restartGame(stayOnStartScreen = false) {
     particles = [];
     floatingTexts = [];
 
+    startNewRun();
     currentPieceSides = pickRandomSpawnSides();
     nextPieceSides = pickRandomSpawnSides();
     aimX = WELL_WIDTH / 2;
@@ -1220,6 +1434,7 @@ function triggerVictory() {
     document.getElementById('winMerges').textContent = mergeCount;
     document.getElementById('winRecord').textContent = best !== null ? formatTime(best) : '--:--.-';
     document.getElementById('winOverlay').classList.remove('hidden');
+    finishRankedRun(elapsedMs);
     document.getElementById('dangerBarWrap').style.display = 'none';
     updateHUD();
 }
@@ -1243,9 +1458,283 @@ function openRules() {
     document.getElementById('rulesModal').classList.remove('hidden');
 }
 
-function closeRules(e) {
-    if (!e || e.target.id === 'rulesModal') {
-        document.getElementById('rulesModal').classList.add('hidden');
+function closeRules() {
+    document.getElementById('rulesModal').classList.add('hidden');
+}
+
+/* ============================================================================
+   RANKING ONLINE (SUPABASE) E MECANISMOS ANTITRAPAÇA DO LADO DO CLIENTE
+   A validação de verdade acontece no servidor (supabase/leaderboard.sql):
+   - a semente das peças é sorteada pelo servidor;
+   - o servidor marca o horário real do 1º drop e da vitória (relógio dele);
+   - o log de drops e fusões é rejogado no banco: peças precisam bater com a
+     semente, fusões precisam ser válidas e os drops respeitam o intervalo mínimo.
+   ============================================================================ */
+function sbHeaders() {
+    const headers = { 'Content-Type': 'application/json', apikey: SUPABASE_KEY };
+    // Chaves antigas (JWT "anon") também vão no Authorization; as novas "publishable" não
+    if (SUPABASE_KEY.startsWith('eyJ')) headers.Authorization = `Bearer ${SUPABASE_KEY}`;
+    return headers;
+}
+
+async function sbRequest(path, options = {}) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { ...options, headers: sbHeaders() });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error((data && data.message) || `HTTP ${res.status}`);
+    return data;
+}
+
+function sbRpc(fn, args) {
+    return sbRequest(`rpc/${fn}`, { method: 'POST', body: JSON.stringify(args) });
+}
+
+function runClockMs() {
+    return Math.round(performance.now() - startTimeMs);
+}
+
+function logRunEvent(ev) {
+    // Limite de segurança para o tamanho do log (o servidor aceita até 8000)
+    if (currentRun.events.length < 8000) currentRun.events.push(ev);
+    else currentRun.ranked = false;
+}
+
+function randomLocalSeed() {
+    return Math.floor(Math.random() * 4294967294) + 1;
+}
+
+// Pré-cria no servidor a próxima partida, para o reinício ser instantâneo
+function prefetchRun() {
+    if (!LEADERBOARD_ENABLED || prefetchingRun) return;
+    const diffKey = currentDifficulty.key;
+    if (pendingRun && pendingRun.difficulty === diffKey) return;
+
+    prefetchingRun = true;
+    let failed = false;
+    sbRpc('create_run', { p_difficulty: diffKey })
+        .then(data => {
+            pendingRun = { id: data.run_id, seed: Number(data.seed), difficulty: diffKey };
+        })
+        .catch(err => {
+            failed = true;
+            console.warn('[ranking] não foi possível criar a partida:', err.message);
+        })
+        .finally(() => {
+            prefetchingRun = false;
+            if (pendingRun && pendingRun.difficulty !== currentDifficulty.key) {
+                // A dificuldade mudou enquanto a requisição estava no ar
+                pendingRun = null;
+                if (!failed) prefetchRun();
+            } else {
+                adoptPendingRunIfIdle();
+            }
+            updateRunBadge();
+        });
+}
+
+function takePendingRun() {
+    if (pendingRun && pendingRun.difficulty === currentDifficulty.key) {
+        const run = pendingRun;
+        pendingRun = null;
+        currentRun = { id: run.id, ranked: true, beginPromise: null, events: [] };
+        rngState = run.seed;
+        return true;
+    }
+    return false;
+}
+
+// Chamado no reinício: usa a partida pré-criada (ranqueada) ou uma local (offline)
+function startNewRun() {
+    if (!takePendingRun()) {
+        currentRun = { id: null, ranked: false, beginPromise: null, events: [] };
+        rngState = randomLocalSeed();
+    }
+    prefetchRun();
+    updateRunBadge();
+}
+
+// Se a partida do servidor chegou antes do 1º drop, troca a partida offline por ela
+function adoptPendingRunIfIdle() {
+    if (timerStarted || currentRun.ranked) return;
+    if (gameState !== 'ready' && gameState !== 'playing') return;
+    if (!takePendingRun()) return;
+
+    currentPieceSides = pickRandomSpawnSides();
+    nextPieceSides = pickRandomSpawnSides();
+    aimX = clampAimX(aimX);
+    drawNextPreview();
+    updateHUD();
+    prefetchRun();
+}
+
+function beginRankedRun() {
+    if (!currentRun.ranked) return;
+    const run = currentRun;
+    run.beginPromise = sbRpc('begin_run', { p_run_id: run.id })
+        .then(ok => {
+            if (!ok) run.ranked = false;
+            return ok;
+        })
+        .catch(err => {
+            run.ranked = false;
+            console.warn('[ranking] falha ao iniciar a partida:', err.message);
+            return false;
+        })
+        .finally(updateRunBadge);
+}
+
+function updateRunBadge() {
+    const el = document.getElementById('hudRanked');
+    if (!LEADERBOARD_ENABLED) {
+        el.textContent = 'RANKING: DESATIVADO';
+        el.style.color = '';
+    } else if (currentRun.ranked) {
+        el.textContent = 'RANKING: VALENDO ✓';
+        el.style.color = 'var(--neon-green)';
+    } else {
+        el.textContent = 'RANKING: OFFLINE';
+        el.style.color = 'var(--danger-red)';
+    }
+}
+
+function setSubmitStatus(text, kind = '') {
+    const el = document.getElementById('submitStatus');
+    el.textContent = text;
+    el.className = 'submit-status' + (kind ? ` ${kind}` : '');
+}
+
+async function finishRankedRun(timeMs) {
+    const row = document.getElementById('submitRow');
+    row.classList.add('hidden');
+
+    const run = currentRun;
+    if (!LEADERBOARD_ENABLED) {
+        setSubmitStatus('');
+        return;
+    }
+    if (!run.ranked || !run.beginPromise) {
+        setSubmitStatus('PARTIDA OFFLINE — NÃO VALE PARA O RANKING', 'error');
+        return;
+    }
+
+    setSubmitStatus('VALIDANDO PARTIDA NO SERVIDOR...');
+    try {
+        const began = await run.beginPromise;
+        if (!began) throw new Error('partida não foi iniciada no servidor');
+
+        const result = await sbRpc('finish_run', {
+            p_run_id: run.id,
+            p_time_ms: Math.round(timeMs),
+            p_events: run.events
+        });
+        if (run !== currentRun) return; // jogador já reiniciou
+
+        if (result && result.ok) {
+            run.verified = true;
+            setSubmitStatus('PARTIDA VALIDADA! DIGITE SEU NOME:', 'ok');
+            row.classList.remove('hidden');
+            const input = document.getElementById('playerName');
+            input.value = loadPlayerName();
+            input.focus();
+        } else {
+            setSubmitStatus(`PARTIDA REJEITADA: ${(result && result.reason) || 'erro'}`.toUpperCase(), 'error');
+        }
+    } catch (err) {
+        if (run === currentRun) setSubmitStatus(`ERRO AO VALIDAR: ${err.message}`.toUpperCase(), 'error');
+    }
+}
+
+function loadPlayerName() {
+    try { return localStorage.getItem('poli_tetris_player_name') || ''; } catch (e) { return ''; }
+}
+
+function savePlayerName(name) {
+    try { localStorage.setItem('poli_tetris_player_name', name); } catch (e) { /* ignora */ }
+}
+
+async function submitScore() {
+    const run = currentRun;
+    if (!run.verified || run.published || run.publishing) return;
+
+    const input = document.getElementById('playerName');
+    const name = input.value.trim().replace(/\s+/g, ' ').toUpperCase();
+    if (!/^[A-Z0-9ÀÁÂÃÇÉÊÍÓÔÕÚÜ _.\-]{2,12}$/.test(name)) {
+        setSubmitStatus('NOME: 2 A 12 LETRAS/NÚMEROS', 'error');
+        return;
+    }
+
+    run.publishing = true;
+    setSubmitStatus('ENVIANDO...');
+    try {
+        const result = await sbRpc('publish_score', { p_run_id: run.id, p_name: name });
+        run.published = true;
+        savePlayerName(name);
+        document.getElementById('submitRow').classList.add('hidden');
+        setSubmitStatus(`ENVIADO! VOCÊ ESTÁ EM #${result.rank} NO RANKING`, 'ok');
+    } catch (err) {
+        setSubmitStatus(`ERRO: ${err.message}`.toUpperCase(), 'error');
+    } finally {
+        run.publishing = false;
+    }
+}
+
+let leaderboardDiff = 'medium';
+
+function openLeaderboard(diffKey = currentDifficulty.key) {
+    document.getElementById('leaderboardModal').classList.remove('hidden');
+    loadLeaderboard(diffKey);
+}
+
+function closeLeaderboard() {
+    document.getElementById('leaderboardModal').classList.add('hidden');
+}
+
+function setLeaderboardMessage(list, text) {
+    const li = document.createElement('li');
+    li.className = 'lb-msg';
+    li.textContent = text;
+    list.replaceChildren(li);
+}
+
+async function loadLeaderboard(diffKey) {
+    leaderboardDiff = diffKey;
+    document.querySelectorAll('[data-lb-diff]').forEach(btn => {
+        const key = btn.dataset.lbDiff;
+        btn.className = 'retro-btn' + (key === diffKey ? ` active-${key}` : '');
+    });
+
+    const list = document.getElementById('lbList');
+    if (!LEADERBOARD_ENABLED) {
+        setLeaderboardMessage(list, 'RANKING NÃO CONFIGURADO');
+        return;
+    }
+    setLeaderboardMessage(list, 'CARREGANDO...');
+
+    try {
+        const rows = await sbRequest(
+            `leaderboard?select=name,time_ms&difficulty=eq.${encodeURIComponent(diffKey)}` +
+            '&order=time_ms.asc,created_at.asc&limit=10'
+        );
+        if (leaderboardDiff !== diffKey) return;
+        if (!rows.length) {
+            setLeaderboardMessage(list, 'NINGUÉM AINDA — SEJA O PRIMEIRO!');
+            return;
+        }
+        // textContent (nunca innerHTML) para nomes não injetarem HTML
+        list.replaceChildren(...rows.map((row, i) => {
+            const li = document.createElement('li');
+            const pos = document.createElement('span');
+            const name = document.createElement('span');
+            const time = document.createElement('span');
+            pos.className = 'lb-pos';
+            time.className = 'lb-time';
+            pos.textContent = `#${i + 1}`;
+            name.textContent = row.name;
+            time.textContent = formatTime(row.time_ms);
+            li.append(pos, name, time);
+            return li;
+        }));
+    } catch (err) {
+        if (leaderboardDiff === diffKey) setLeaderboardMessage(list, `ERRO: ${err.message}`.toUpperCase());
     }
 }
 
@@ -1507,8 +1996,12 @@ function gameLoop(now) {
         if (keysPressed.left) aimX = clampAimX(aimX - moveSpeed);
         if (keysPressed.right) aimX = clampAimX(aimX + moveSpeed);
 
-        // Atualiza física Matter.js
-        Engine.update(engine, dt);
+        // Atualiza física Matter.js em sub-passos fixos para colisões mais estáveis
+        // (evita que peças pesadas atravessem as leves)
+        const subSteps = 3;
+        for (let s = 0; s < subSteps && gameState === 'playing'; s++) {
+            Engine.update(engine, dt / subSteps);
+        }
 
         // Atualiza cronômetro
         if (timerStarted) {
@@ -1537,14 +2030,14 @@ function gameLoop(now) {
         if (anyOverLine) {
             dangerElapsedMs += dt;
             dangerWrap.style.display = 'block';
-            dangerFill.style.width = `${Math.min(100, (dangerElapsedMs / DANGER_LIMIT_MS) * 100)}%`;
+            dangerFill.style.width = `${Math.min(100, (dangerElapsedMs / currentDifficulty.dangerLimit) * 100)}%`;
 
             if (now - lastDangerBeepTime > 450) {
                 SFX.danger();
                 lastDangerBeepTime = now;
             }
 
-            if (dangerElapsedMs >= DANGER_LIMIT_MS) {
+            if (dangerElapsedMs >= currentDifficulty.dangerLimit) {
                 triggerGameOver();
             }
         } else {
@@ -1552,7 +2045,7 @@ function gameLoop(now) {
             if (dangerElapsedMs <= 0) {
                 dangerWrap.style.display = 'none';
             } else {
-                dangerFill.style.width = `${Math.min(100, (dangerElapsedMs / DANGER_LIMIT_MS) * 100)}%`;
+                dangerFill.style.width = `${Math.min(100, (dangerElapsedMs / currentDifficulty.dangerLimit) * 100)}%`;
             }
         }
     }
@@ -1570,38 +2063,41 @@ function getWellXFromClientX(clientX) {
     return clampAimX(ratio * WELL_WIDTH);
 }
 
+// Antitrapaça: só aceita eventos gerados pelo usuário de verdade (isTrusted).
+// Scripts/bots que disparam eventos falsos com dispatchEvent() são ignorados.
 canvas.addEventListener('mousemove', (e) => {
-    if (gameState !== 'playing') return;
+    if (!e.isTrusted || gameState !== 'playing') return;
     aimX = getWellXFromClientX(e.clientX);
 });
 
 canvas.addEventListener('mousedown', (e) => {
-    if (e.button !== 0 || gameState !== 'playing') return;
+    if (!e.isTrusted || e.button !== 0 || gameState !== 'playing') return;
     aimX = getWellXFromClientX(e.clientX);
     dropCurrentPiece();
 });
 
 canvas.addEventListener('touchstart', (e) => {
-    if (gameState !== 'playing') return;
+    if (!e.isTrusted || gameState !== 'playing') return;
     e.preventDefault();
     const touch = e.touches[0];
     aimX = getWellXFromClientX(touch.clientX);
 }, { passive: false });
 
 canvas.addEventListener('touchmove', (e) => {
-    if (gameState !== 'playing') return;
+    if (!e.isTrusted || gameState !== 'playing') return;
     e.preventDefault();
     const touch = e.touches[0];
     aimX = getWellXFromClientX(touch.clientX);
 }, { passive: false });
 
 canvas.addEventListener('touchend', (e) => {
-    if (gameState !== 'playing') return;
+    if (!e.isTrusted || gameState !== 'playing') return;
     e.preventDefault();
     dropCurrentPiece();
 }, { passive: false });
 
 window.addEventListener('keydown', (e) => {
+    if (!e.isTrusted || e.target.tagName === 'INPUT') return;
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
         keysPressed.left = true;
     } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
@@ -1625,12 +2121,45 @@ window.addEventListener('keyup', (e) => {
 /* ============================================================================
    INICIALIZAÇÃO
    ============================================================================ */
-window.onload = function () {
+function bindUI() {
+    document.querySelectorAll('[data-diff]').forEach(btn => {
+        btn.addEventListener('click', () => setDifficulty(btn.dataset.diff));
+    });
+    document.querySelectorAll('[data-action="restart"]').forEach(btn => {
+        btn.addEventListener('click', () => restartGame());
+    });
+    document.querySelectorAll('[data-action="leaderboard"]').forEach(btn => {
+        btn.addEventListener('click', () => openLeaderboard());
+    });
+    document.querySelectorAll('[data-lb-diff]').forEach(btn => {
+        btn.addEventListener('click', () => loadLeaderboard(btn.dataset.lbDiff));
+    });
+    document.getElementById('btnStart').addEventListener('click', startGame);
+    document.getElementById('btnSound').addEventListener('click', toggleSound);
+    document.getElementById('btnRules').addEventListener('click', openRules);
+    document.getElementById('btnCloseRules').addEventListener('click', closeRules);
+    document.getElementById('btnCloseLeaderboard').addEventListener('click', closeLeaderboard);
+    document.getElementById('btnSubmitScore').addEventListener('click', submitScore);
+    document.getElementById('playerName').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') submitScore();
+    });
+    // Clicar fora da caixa fecha os modais
+    ['rulesModal', 'leaderboardModal'].forEach(id => {
+        const modal = document.getElementById(id);
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) modal.classList.add('hidden');
+        });
+    });
+}
+
+window.addEventListener('load', () => {
+    bindUI();
     updateDifficultyButtons();
     restartGame(true);
     lastFrameTime = performance.now();
     requestAnimationFrame(gameLoop);
-};
+});
+})();
 </script>
 </body>
 </html>
